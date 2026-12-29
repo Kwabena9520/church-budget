@@ -1,0 +1,410 @@
+import { useState, useEffect } from "react";
+import { COMMITTEES, PERIODS, loadBudgets, saveBudgets } from "./data";
+import "./App.css";
+
+const currentYear = new Date().getFullYear();
+const YEARS = Array.from({ length: 10 }, (_, i) => currentYear + i);
+
+const statusClass = (status) => {
+  if (status === "Approved") return "badge badge-approved";
+  if (status === "Rejected") return "badge badge-rejected";
+  if (status === "Needs Revision") return "badge badge-revision";
+  if (status === "Under Review") return "badge badge-review";
+  return "badge badge-submitted";
+};
+
+const formatGHS = (amount) => `GH₵ ${Number(amount || 0).toFixed(2)}`;
+
+export default function App() {
+  const [role, setRole] = useState("committee");
+  const [year, setYear] = useState(currentYear);
+  const [budgets, setBudgets] = useState([]);
+  const [selectedCommittee, setSelectedCommittee] = useState("CHOIR");
+
+  const [title, setTitle] = useState("");
+  const [period, setPeriod] = useState("MID");
+  const [items, setItems] = useState([
+    { category: "Program", description: "", qty: 1, unitCost: 0 },
+  ]);
+  const [comment, setComment] = useState("");
+
+  useEffect(() => {
+    setBudgets(loadBudgets());
+  }, []);
+
+  const persist = (next) => {
+    setBudgets(next);
+    saveBudgets(next);
+  };
+
+  const totalAmount = items.reduce(
+    (sum, it) => sum + Number(it.qty || 0) * Number(it.unitCost || 0),
+    0
+  );
+
+  const addItem = () => {
+    setItems([...items, { category: "Program", description: "", qty: 1, unitCost: 0 }]);
+  };
+
+  const updateItem = (index, field, value) => {
+    const next = [...items];
+    next[index][field] = value;
+    setItems(next);
+  };
+
+  const removeItem = (index) => {
+    setItems(items.filter((_, i) => i !== index));
+  };
+
+  const submitBudget = (e) => {
+    e.preventDefault();
+    const newBudget = {
+      id: `${year}-${period}-${selectedCommittee}-${Date.now()}`,
+      year,
+      period,
+      committeeId: selectedCommittee,
+      committeeName: COMMITTEES.find((c) => c.id === selectedCommittee)?.name,
+      title: title || `${year} ${period} Budget`,
+      items: items.map((it) => ({
+        ...it,
+        total: Number(it.qty || 0) * Number(it.unitCost || 0),
+      })),
+      totalAmount,
+      status: "Submitted",
+      submittedAt: new Date().toISOString(),
+      reviews: [],
+    };
+    persist([newBudget, ...budgets]);
+    setTitle("");
+    setItems([{ category: "Program", description: "", qty: 1, unitCost: 0 }]);
+  };
+
+  const reviewBudget = (budgetId, action, reviewComment) => {
+    const next = budgets.map((b) => {
+      if (b.id !== budgetId) return b;
+      return {
+        ...b,
+        status: action,
+        reviews: [
+          ...(b.reviews || []),
+          { by: role, action, comment: reviewComment, at: new Date().toISOString() },
+        ],
+      };
+    });
+    persist(next);
+  };
+
+  const deleteBudget = (id) => {
+    if (!confirm("Delete this budget?")) return;
+    persist(budgets.filter((b) => b.id !== id));
+  };
+
+  const filteredBudgets = budgets.filter((b) => b.year === year);
+
+  // ---------- CSV EXPORT ----------
+  const exportCSV = () => {
+    const headers = [
+      "Committee",
+      "Title",
+      "Period",
+      "Year",
+      "Total",
+      "Status",
+      "Submitted At",
+    ];
+
+    const rows = filteredBudgets.map((b) => [
+      b.committeeName,
+      b.title,
+      PERIODS.find((p) => p.id === b.period)?.label || b.period,
+      b.year,
+      `GH₵ ${b.totalAmount.toFixed(2)}`,
+      b.status,
+      b.submittedAt,
+    ]);
+
+    const csvContent = [headers, ...rows]
+      .map((row) =>
+        row
+          .map((field) => `"${String(field).replace(/"/g, '""')}"`)
+          .join(",")
+      )
+      .join("\n");
+
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.setAttribute("download", `church-budgets-${year}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  // ---------- CHART DATA ----------
+  const chartData = COMMITTEES.map((c) => {
+    const total = filteredBudgets
+      .filter((b) => b.committeeId === c.id)
+      .reduce((sum, b) => sum + b.totalAmount, 0);
+    return { name: c.name, total };
+  });
+
+  const maxTotal = Math.max(...chartData.map((d) => d.total), 1);
+
+  // ---------- ADMIN STATS ----------
+  const totalAmountAll = filteredBudgets.reduce((s, b) => s + b.totalAmount, 0);
+  const countApproved = filteredBudgets.filter((b) => b.status === "Approved").length;
+  const countPending = filteredBudgets.filter(
+    (b) => b.status === "Submitted" || b.status === "Under Review"
+  ).length;
+  const countRejected = filteredBudgets.filter(
+    (b) => b.status === "Rejected" || b.status === "Needs Revision"
+  ).length;
+
+  return (
+    <div className="app-container">
+      <div className="topbar">
+        <h1>Church Budget System</h1>
+        <div className="controls">
+          <label>Role</label>
+          <select value={role} onChange={(e) => setRole(e.target.value)}>
+            <option value="committee">Committee</option>
+            <option value="finance">Finance</option>
+            <option value="admin">Admin</option>
+          </select>
+
+          <label>Year</label>
+          <select value={year} onChange={(e) => setYear(Number(e.target.value))}>
+            {YEARS.map((y) => (
+              <option key={y} value={y}>{y}</option>
+            ))}
+          </select>
+
+          <label>Committee</label>
+          <select
+            value={selectedCommittee}
+            onChange={(e) => setSelectedCommittee(e.target.value)}
+          >
+            {COMMITTEES.map((c) => (
+              <option key={c.id} value={c.id}>{c.name}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <p style={{ fontSize: 13, color: "#6b7280" }}>
+        Offline Dev Mode — data stored in browser localStorage. Will connect to AWS Cognito + DynamoDB once account is restored.
+      </p>
+
+      {/* COMMITTEE VIEW */}
+      {role === "committee" && (
+        <>
+          <div className="card">
+            <h2>Submit Budget</h2>
+            <form onSubmit={submitBudget}>
+              <div className="row">
+                <input
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder={`${year} ${period} Budget`}
+                  style={{ width: 300 }}
+                />
+                <select value={period} onChange={(e) => setPeriod(e.target.value)}>
+                  {PERIODS.map((p) => (
+                    <option key={p.id} value={p.id}>{p.label}</option>
+                  ))}
+                </select>
+              </div>
+
+              <h3>Line Items</h3>
+              {items.map((it, index) => (
+                <div className="row" key={index}>
+                  <input
+                    value={it.category}
+                    onChange={(e) => updateItem(index, "category", e.target.value)}
+                    placeholder="Category"
+                  />
+                  <input
+                    value={it.description}
+                    onChange={(e) => updateItem(index, "description", e.target.value)}
+                    placeholder="Description"
+                    style={{ width: 220 }}
+                  />
+                  <input
+                    type="number"
+                    value={it.qty}
+                    onChange={(e) => updateItem(index, "qty", e.target.value)}
+                    style={{ width: 80 }}
+                  />
+                  <input
+                    type="number"
+                    value={it.unitCost}
+                    onChange={(e) => updateItem(index, "unitCost", e.target.value)}
+                    style={{ width: 110 }}
+                  />
+                  <span>{formatGHS(Number(it.qty || 0) * Number(it.unitCost || 0))}</span>
+                  <button type="button" className="btn btn-danger" onClick={() => removeItem(index)}>
+                    Remove
+                  </button>
+                </div>
+              ))}
+
+              <div className="row">
+                <button type="button" className="btn btn-primary" onClick={addItem}>
+                  + Add Item
+                </button>
+                <strong>Total: {formatGHS(totalAmount)}</strong>
+              </div>
+
+              <button type="submit" className="btn btn-primary">Submit Budget</button>
+            </form>
+          </div>
+
+          <div className="card">
+            <h2>My Committee's Budgets — {year}</h2>
+            {filteredBudgets.filter((b) => b.committeeId === selectedCommittee).length === 0 && (
+              <p>No budgets submitted yet.</p>
+            )}
+            {filteredBudgets
+              .filter((b) => b.committeeId === selectedCommittee)
+              .map((b) => (
+                <div key={b.id} className="card" style={{ boxShadow: "none", border: "1px solid #e5e7eb" }}>
+                  <h3>{b.title}</h3>
+                  <span className={statusClass(b.status)}>{b.status}</span>
+                  <p>Period: {PERIODS.find((p) => p.id === b.period)?.label}</p>
+                  <p>Total: {formatGHS(b.totalAmount)}</p>
+                  {b.reviews?.map((r, i) => (
+                    <div key={i} style={{ background: "#f5f5f5", padding: 6, marginTop: 6 }}>
+                      <strong>{r.by}</strong> — {r.action}: {r.comment}
+                    </div>
+                  ))}
+                  <button className="btn btn-danger" onClick={() => deleteBudget(b.id)}>Delete</button>
+                </div>
+              ))}
+          </div>
+        </>
+      )}
+
+      {/* FINANCE VIEW */}
+      {role === "finance" && (
+        <div className="card">
+          <h2>Finance Review — {year}</h2>
+          <button className="btn btn-primary" onClick={exportCSV} style={{ marginBottom: 12 }}>
+            Export CSV
+          </button>
+          {filteredBudgets.length === 0 && <p>No budgets submitted.</p>}
+          {filteredBudgets.map((b) => (
+            <div key={b.id} className="card" style={{ boxShadow: "none", border: "1px solid #e5e7eb" }}>
+              <h3>{b.committeeName} — {b.title}</h3>
+              <span className={statusClass(b.status)}>{b.status}</span>
+              <p>Total: {formatGHS(b.totalAmount)}</p>
+
+              <div className="row">
+                <input
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                  placeholder="Review comment"
+                  style={{ width: 260 }}
+                />
+                <button className="btn btn-approve" onClick={() => { reviewBudget(b.id, "Approved", comment); setComment(""); }}>
+                  Approve
+                </button>
+                <button className="btn btn-reject" onClick={() => { reviewBudget(b.id, "Rejected", comment); setComment(""); }}>
+                  Reject
+                </button>
+                <button className="btn btn-revise" onClick={() => { reviewBudget(b.id, "Needs Revision", comment); setComment(""); }}>
+                  Needs Revision
+                </button>
+              </div>
+
+              {b.reviews?.map((r, i) => (
+                <div key={i} style={{ background: "#f5f5f5", padding: 6, marginTop: 6 }}>
+                  <strong>{r.by}</strong> — {r.action}: {r.comment}
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* ADMIN VIEW */}
+      {role === "admin" && (
+        <>
+          <div className="card">
+            <h2>Admin Overview — {year}</h2>
+            <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginBottom: 16 }}>
+              <div className="card" style={{ flex: "1 1 150px", boxShadow: "none", border: "1px solid #e5e7eb" }}>
+                <p style={{ margin: 0, fontSize: 12 }}>Total Amount</p>
+                <strong style={{ fontSize: 20 }}>{formatGHS(totalAmountAll)}</strong>
+              </div>
+              <div className="card" style={{ flex: "1 1 150px", boxShadow: "none", border: "1px solid #e5e7eb" }}>
+                <p style={{ margin: 0, fontSize: 12 }}>Approved</p>
+                <strong style={{ fontSize: 20 }}>{countApproved}</strong>
+              </div>
+              <div className="card" style={{ flex: "1 1 150px", boxShadow: "none", border: "1px solid #e5e7eb" }}>
+                <p style={{ margin: 0, fontSize: 12 }}>Pending Review</p>
+                <strong style={{ fontSize: 20 }}>{countPending}</strong>
+              </div>
+              <div className="card" style={{ flex: "1 1 150px", boxShadow: "none", border: "1px solid #e5e7eb" }}>
+                <p style={{ margin: 0, fontSize: 12 }}>Rejected / Revision</p>
+                <strong style={{ fontSize: 20 }}>{countRejected}</strong>
+              </div>
+            </div>
+
+            <button className="btn btn-primary" onClick={exportCSV}>
+              Export CSV
+            </button>
+          </div>
+
+          <div className="card">
+            <h3>Total Budget by Committee — {year}</h3>
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              {chartData.map((d) => (
+                <div key={d.name}>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
+                    <span>{d.name}</span>
+                    <span>{formatGHS(d.total)}</span>
+                  </div>
+                  <div style={{ background: "#e5e7eb", borderRadius: 6, height: 10 }}>
+                    <div
+                      style={{
+                        width: `${(d.total / maxTotal) * 100}%`,
+                        background: "#2563eb",
+                        height: 10,
+                        borderRadius: 6,
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="card">
+            <h3>All Budgets — {year}</h3>
+            <table>
+              <thead>
+                <tr>
+                  <th>Committee</th>
+                  <th>Title</th>
+                  <th>Total</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredBudgets.map((b) => (
+                  <tr key={b.id}>
+                    <td>{b.committeeName}</td>
+                    <td>{b.title}</td>
+                    <td>{formatGHS(b.totalAmount)}</td>
+                    <td><span className={statusClass(b.status)}>{b.status}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

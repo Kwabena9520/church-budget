@@ -23,13 +23,11 @@ const detectRole = (email) => {
 };
 
 export default function App() {
-  // ---- LOGIN STATE ----
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [loginRole, setLoginRole] = useState("committee");
 
-  // ---- APP STATE ----
   const [role, setRole] = useState("committee");
   const [year, setYear] = useState(currentYear);
   const [budgets, setBudgets] = useState([]);
@@ -41,6 +39,9 @@ export default function App() {
     { category: "Program", description: "", qty: 1, unitCost: 0 },
   ]);
   const [comment, setComment] = useState("");
+
+  // EDIT STATE: if editingId is set, we are updating an existing budget
+  const [editingId, setEditingId] = useState(null);
 
   useEffect(() => {
     setBudgets(loadBudgets());
@@ -70,8 +71,66 @@ export default function App() {
     setItems(items.filter((_, i) => i !== index));
   };
 
+  // Start editing an existing budget that was returned for revision
+  const startEdit = (budget) => {
+    setEditingId(budget.id);
+    setTitle(budget.title);
+    setPeriod(budget.period);
+    setItems(
+      budget.items.map((it) => ({
+        category: it.category,
+        description: it.description,
+        qty: it.qty,
+        unitCost: it.unitCost,
+      }))
+    );
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setTitle("");
+    setPeriod("MID");
+    setItems([{ category: "Program", description: "", qty: 1, unitCost: 0 }]);
+  };
+
   const submitBudget = (e) => {
     e.preventDefault();
+
+    const cleanItems = items.map((it) => ({
+      ...it,
+      total: Number(it.qty || 0) * Number(it.unitCost || 0),
+    }));
+
+    if (editingId) {
+      // Update existing budget and resubmit
+      const next = budgets.map((b) => {
+        if (b.id !== editingId) return b;
+        return {
+          ...b,
+          title: title || `${year} ${period} Budget`,
+          period,
+          items: cleanItems,
+          totalAmount,
+          status: "Submitted",
+          submittedAt: new Date().toISOString(),
+          reviews: [
+            ...(b.reviews || []),
+            {
+              by: "committee",
+              action: "Resubmitted",
+              comment: "Budget updated and resubmitted after revision.",
+              at: new Date().toISOString(),
+            },
+          ],
+        };
+      });
+      persist(next);
+      cancelEdit();
+      return;
+    }
+
+    // Create new budget
     const newBudget = {
       id: `${year}-${period}-${selectedCommittee}-${Date.now()}`,
       year,
@@ -79,10 +138,7 @@ export default function App() {
       committeeId: selectedCommittee,
       committeeName: COMMITTEES.find((c) => c.id === selectedCommittee)?.name,
       title: title || `${year} ${period} Budget`,
-      items: items.map((it) => ({
-        ...it,
-        total: Number(it.qty || 0) * Number(it.unitCost || 0),
-      })),
+      items: cleanItems,
       totalAmount,
       status: "Submitted",
       submittedAt: new Date().toISOString(),
@@ -115,18 +171,8 @@ export default function App() {
 
   const filteredBudgets = budgets.filter((b) => b.year === year);
 
-  // ---------- CSV EXPORT ----------
   const exportCSV = () => {
-    const headers = [
-      "Committee",
-      "Title",
-      "Period",
-      "Year",
-      "Total",
-      "Status",
-      "Submitted At",
-    ];
-
+    const headers = ["Committee", "Title", "Period", "Year", "Total", "Status", "Submitted At"];
     const rows = filteredBudgets.map((b) => [
       b.committeeName,
       b.title,
@@ -136,15 +182,9 @@ export default function App() {
       b.status,
       b.submittedAt,
     ]);
-
     const csvContent = [headers, ...rows]
-      .map((row) =>
-        row
-          .map((field) => `"${String(field).replace(/"/g, '""')}"`)
-          .join(",")
-      )
+      .map((row) => row.map((field) => `"${String(field).replace(/"/g, '""')}"`).join(","))
       .join("\n");
-
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -155,17 +195,14 @@ export default function App() {
     document.body.removeChild(link);
   };
 
-  // ---------- CHART DATA ----------
   const chartData = COMMITTEES.map((c) => {
     const total = filteredBudgets
       .filter((b) => b.committeeId === c.id)
       .reduce((sum, b) => sum + b.totalAmount, 0);
     return { name: c.name, total };
   });
-
   const maxTotal = Math.max(...chartData.map((d) => d.total), 1);
 
-  // ---------- ADMIN STATS ----------
   const totalAmountAll = filteredBudgets.reduce((s, b) => s + b.totalAmount, 0);
   const countApproved = filteredBudgets.filter((b) => b.status === "Approved").length;
   const countPending = filteredBudgets.filter(
@@ -175,7 +212,6 @@ export default function App() {
     (b) => b.status === "Rejected" || b.status === "Needs Revision"
   ).length;
 
-  // ---------- LOGIN SCREEN ----------
   if (!isLoggedIn) {
     const detectedRole = loginEmail ? detectRole(loginEmail) : null;
 
@@ -216,17 +252,12 @@ export default function App() {
             className="btn btn-primary"
             onClick={() => {
               if (!loginEmail || !loginPassword) return;
-
               const detected = detectRole(loginEmail);
               const emailLower = loginEmail.toLowerCase();
-
               if (detected === "committee") {
-                const matched = COMMITTEES.find((c) =>
-                  emailLower.startsWith(c.id.toLowerCase())
-                );
+                const matched = COMMITTEES.find((c) => emailLower.startsWith(c.id.toLowerCase()));
                 setSelectedCommittee(matched ? matched.id : "CHOIR");
               }
-
               setLoginRole(detected);
               setRole(detected);
               setIsLoggedIn(true);
@@ -239,7 +270,6 @@ export default function App() {
     );
   }
 
-  // ---------- MAIN APP ----------
   return (
     <div className="app-container">
       <div className="topbar">
@@ -298,7 +328,10 @@ export default function App() {
       {role === "committee" && (
         <>
           <div className="card">
-            <h2>Submit Budget — {COMMITTEES.find((c) => c.id === selectedCommittee)?.name}</h2>
+            <h2>
+              {editingId ? "Edit & Resubmit Budget" : "Submit Budget"} —{" "}
+              {COMMITTEES.find((c) => c.id === selectedCommittee)?.name}
+            </h2>
             <form onSubmit={submitBudget}>
               <div className="row">
                 <input
@@ -354,7 +387,16 @@ export default function App() {
                 <strong>Total: {formatGHS(totalAmount)}</strong>
               </div>
 
-              <button type="submit" className="btn btn-primary">Submit Budget</button>
+              <div className="row">
+                <button type="submit" className="btn btn-primary">
+                  {editingId ? "Resubmit Updated Budget" : "Submit Budget"}
+                </button>
+                {editingId && (
+                  <button type="button" className="btn btn-danger" onClick={cancelEdit}>
+                    Cancel Edit
+                  </button>
+                )}
+              </div>
             </form>
           </div>
 
@@ -371,12 +413,23 @@ export default function App() {
                   <span className={statusClass(b.status)}>{b.status}</span>
                   <p>Period: {PERIODS.find((p) => p.id === b.period)?.label}</p>
                   <p>Total: {formatGHS(b.totalAmount)}</p>
+
                   {b.reviews?.map((r, i) => (
                     <div key={i} style={{ background: "#f5f5f5", padding: 6, marginTop: 6 }}>
                       <strong>{r.by}</strong> — {r.action}: {r.comment}
                     </div>
                   ))}
-                  <button className="btn btn-danger" onClick={() => deleteBudget(b.id)}>Delete</button>
+
+                  <div className="row" style={{ marginTop: 10 }}>
+                    {(b.status === "Needs Revision" || b.status === "Submitted" || b.status === "Rejected") && (
+                      <button className="btn btn-revise" onClick={() => startEdit(b)}>
+                        Edit & Resubmit
+                      </button>
+                    )}
+                    <button className="btn btn-danger" onClick={() => deleteBudget(b.id)}>
+                      Delete
+                    </button>
+                  </div>
                 </div>
               ))}
           </div>

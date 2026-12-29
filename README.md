@@ -4,7 +4,8 @@ A web application for church committees to submit Mid-Year and End-Year budgets,
 
 Built with **React (Vite)** and designed to integrate with **AWS Cognito, DynamoDB, Lambda, and Amplify**.
 
-🌐 **Portfolio:** [https://myportfoliokwabenayeboah.netlify.app/](https://myportfoliokwabenayeboah.netlify.app/)
+🌐 **Portfolio:** [https://myportfoliokwabenayeboah.netlify.app/](https://myportfoliokwabenayeboah.netlify.app/)  
+💻 **Repository:** [church-budget](https://github.com/Kwabena9520/church-budget)
 
 ## Key Features
 

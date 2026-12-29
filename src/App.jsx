@@ -15,6 +15,13 @@ const statusClass = (status) => {
 
 const formatGHS = (amount) => `GH₵ ${Number(amount || 0).toFixed(2)}`;
 
+const detectRole = (email) => {
+  const e = email.toLowerCase().trim();
+  if (e.startsWith("admin")) return "admin";
+  if (e.startsWith("finance")) return "finance";
+  return "committee";
+};
+
 export default function App() {
   // ---- LOGIN STATE ----
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -55,7 +62,7 @@ export default function App() {
 
   const updateItem = (index, field, value) => {
     const next = [...items];
-    next[index][field] =value;
+    next[index][field] = value;
     setItems(next);
   };
 
@@ -170,22 +177,25 @@ export default function App() {
 
   // ---------- LOGIN SCREEN ----------
   if (!isLoggedIn) {
+    const detectedRole = loginEmail ? detectRole(loginEmail) : null;
+
     return (
       <div className="app-container">
         <div className="card" style={{ maxWidth: 420, margin: "80px auto" }}>
           <h2>Church Budget System — Sign In</h2>
           <p style={{ fontSize: 13, color: "#6b7280" }}>
-            Offline mock login (AWS Cognito will replace this when restored)
+            Sign in with your committee, finance, or admin account
           </p>
 
           <div className="row">
             <input
               value={loginEmail}
               onChange={(e) => setLoginEmail(e.target.value)}
-              placeholder="Email"
+              placeholder="Email address"
               style={{ width: "100%" }}
             />
           </div>
+
           <div className="row">
             <input
               type="password"
@@ -195,31 +205,30 @@ export default function App() {
               style={{ width: "100%" }}
             />
           </div>
-          <div className="row">
-            <label>Role:</label>
-            <select value={loginRole} onChange={(e) => setLoginRole(e.target.value)}>
-              <option value="committee">Committee</option>
-              <option value="finance">Finance</option>
-              <option value="admin">Admin</option>
-            </select>
-          </div>
+
+          {detectedRole && (
+            <p style={{ fontSize: 13, color: "#1d4ed8", marginTop: 4 }}>
+              Detected role: <strong>{detectedRole}</strong>
+            </p>
+          )}
 
           <button
             className="btn btn-primary"
             onClick={() => {
               if (!loginEmail || !loginPassword) return;
 
+              const detected = detectRole(loginEmail);
               const emailLower = loginEmail.toLowerCase();
 
-              // Auto-detect committee from email prefix (e.g. choir@church.com)
-              if (loginRole === "committee") {
+              if (detected === "committee") {
                 const matched = COMMITTEES.find((c) =>
                   emailLower.startsWith(c.id.toLowerCase())
                 );
                 setSelectedCommittee(matched ? matched.id : "CHOIR");
               }
 
-              setRole(loginRole);
+              setLoginRole(detected);
+              setRole(detected);
               setIsLoggedIn(true);
             }}
           >
@@ -236,7 +245,6 @@ export default function App() {
       <div className="topbar">
         <h1>Church Budget System</h1>
         <div className="controls">
-          {/* Only Admin can switch view between Admin / Finance / Committee */}
           {loginRole === "admin" && (
             <>
               <label>View As</label>
@@ -255,7 +263,6 @@ export default function App() {
             ))}
           </select>
 
-          {/* Only Admin and Finance can change committee selector */}
           {(loginRole === "admin" || loginRole === "finance") && (
             <>
               <label>Committee</label>
@@ -270,7 +277,14 @@ export default function App() {
             </>
           )}
 
-          <button className="btn btn-danger" onClick={() => setIsLoggedIn(false)}>
+          <button
+            className="btn btn-danger"
+            onClick={() => {
+              setIsLoggedIn(false);
+              setLoginEmail("");
+              setLoginPassword("");
+            }}
+          >
             Logout
           </button>
         </div>

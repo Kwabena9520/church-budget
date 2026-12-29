@@ -55,7 +55,7 @@ export default function App() {
 
   const updateItem = (index, field, value) => {
     const next = [...items];
-    next[index][field]= value;
+    next[index][field] =value;
     setItems(next);
   };
 

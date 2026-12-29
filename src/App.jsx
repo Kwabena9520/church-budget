@@ -16,6 +16,13 @@ const statusClass = (status) => {
 const formatGHS = (amount) => `GH₵ ${Number(amount || 0).toFixed(2)}`;
 
 export default function App() {
+  // ---------- LOGIN STATE ----------
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginRole, setLoginRole] = useState("committee");
+
+  // ---------- APP STATE ----------
   const [role, setRole] = useState("committee");
   const [year, setYear] = useState(currentYear);
   const [budgets, setBudgets] = useState([]);
@@ -43,7 +50,10 @@ export default function App() {
   );
 
   const addItem = () => {
-    setItems([...items, { category: "Program", description: "", qty: 1, unitCost: 0 }]);
+    setItems([
+      ...items,
+      { category: "Program", description: "", qty: 1, unitCost: 0 },
+    ]);
   };
 
   const updateItem = (index, field, value) => {
@@ -87,7 +97,12 @@ export default function App() {
         status: action,
         reviews: [
           ...(b.reviews || []),
-          { by: role, action, comment: reviewComment, at: new Date().toISOString() },
+          {
+            by: role,
+            action,
+            comment: reviewComment,
+            at: new Date().toISOString(),
+          },
         ],
       };
     });
@@ -153,7 +168,9 @@ export default function App() {
 
   // ---------- ADMIN STATS ----------
   const totalAmountAll = filteredBudgets.reduce((s, b) => s + b.totalAmount, 0);
-  const countApproved = filteredBudgets.filter((b) => b.status === "Approved").length;
+  const countApproved = filteredBudgets.filter(
+    (b) => b.status === "Approved"
+  ).length;
   const countPending = filteredBudgets.filter(
     (b) => b.status === "Submitted" || b.status === "Under Review"
   ).length;
@@ -161,6 +178,64 @@ export default function App() {
     (b) => b.status === "Rejected" || b.status === "Needs Revision"
   ).length;
 
+  // ---------- MOCK LOGIN SCREEN ----------
+  if (!isLoggedIn) {
+    return (
+      <div className="app-container">
+        <div className="card" style={{ maxWidth: 420, margin: "80px auto" }}>
+          <h2>Church Budget System — Sign In</h2>
+          <p style={{ fontSize: 13, color: "#6b7280" }}>
+            Offline mock login (AWS Cognito will replace this when restored)
+          </p>
+
+          <div className="row">
+            <input
+              value={loginEmail}
+              onChange={(e) => setLoginEmail(e.target.value)}
+              placeholder="Email"
+              style={{ width: "100%" }}
+            />
+          </div>
+
+          <div className="row">
+            <input
+              type="password"
+              value={loginPassword}
+              onChange={(e) => setLoginPassword(e.target.value)}
+              placeholder="Password"
+              style={{ width: "100%" }}
+            />
+          </div>
+
+          <div className="row">
+            <label>Role:</label>
+            <select
+              value={loginRole}
+              onChange={(e) => setLoginRole(e.target.value)}
+            >
+              <option value="committee">Committee</option>
+              <option value="finance">Finance</option>
+              <option value="admin">Admin</option>
+            </select>
+          </div>
+
+          <button
+            className="btn btn-primary"
+            onClick={() => {
+              if (loginEmail && loginPassword) {
+                setRole(loginRole);
+                setIsLoggedIn(true);
+              }
+            }}
+          >
+            Sign In
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ---------- MAIN APP ----------
   return (
     <div className="app-container">
       <div className="topbar">
@@ -176,7 +251,9 @@ export default function App() {
           <label>Year</label>
           <select value={year} onChange={(e) => setYear(Number(e.target.value))}>
             {YEARS.map((y) => (
-              <option key={y} value={y}>{y}</option>
+              <option key={y} value={y}>
+                {y}
+              </option>
             ))}
           </select>
 
@@ -186,14 +263,24 @@ export default function App() {
             onChange={(e) => setSelectedCommittee(e.target.value)}
           >
             {COMMITTEES.map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
             ))}
           </select>
+
+          <button
+            className="btn btn-danger"
+            onClick={() => setIsLoggedIn(false)}
+          >
+            Logout
+          </button>
         </div>
       </div>
 
       <p style={{ fontSize: 13, color: "#6b7280" }}>
-        Offline Dev Mode — data stored in browser localStorage. Will connect to AWS Cognito + DynamoDB once account is restored.
+        Offline Dev Mode — data stored in browser localStorage. Will connect to
+        AWS Cognito + DynamoDB once account is restored.
       </p>
 
       {/* COMMITTEE VIEW */}
@@ -211,7 +298,9 @@ export default function App() {
                 />
                 <select value={period} onChange={(e) => setPeriod(e.target.value)}>
                   {PERIODS.map((p) => (
-                    <option key={p.id} value={p.id}>{p.label}</option>
+                    <option key={p.id} value={p.id}>
+                      {p.label}
+                    </option>
                   ))}
                 </select>
               </div>
@@ -221,12 +310,16 @@ export default function App() {
                 <div className="row" key={index}>
                   <input
                     value={it.category}
-                    onChange={(e) => updateItem(index, "category", e.target.value)}
+                    onChange={(e) =>
+                      updateItem(index, "category", e.target.value)
+                    }
                     placeholder="Category"
                   />
                   <input
                     value={it.description}
-                    onChange={(e) => updateItem(index, "description", e.target.value)}
+                    onChange={(e) =>
+                      updateItem(index, "description", e.target.value)
+                    }
                     placeholder="Description"
                     style={{ width: 220 }}
                   />
@@ -239,46 +332,79 @@ export default function App() {
                   <input
                     type="number"
                     value={it.unitCost}
-                    onChange={(e) => updateItem(index, "unitCost", e.target.value)}
+                    onChange={(e) =>
+                      updateItem(index, "unitCost", e.target.value)
+                    }
                     style={{ width: 110 }}
                   />
-                  <span>{formatGHS(Number(it.qty || 0) * Number(it.unitCost || 0))}</span>
-                  <button type="button" className="btn btn-danger" onClick={() => removeItem(index)}>
+                  <span>
+                    {formatGHS(
+                      Number(it.qty || 0) * Number(it.unitCost || 0)
+                    )}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-danger"
+                    onClick={() => removeItem(index)}
+                  >
                     Remove
                   </button>
                 </div>
               ))}
 
               <div className="row">
-                <button type="button" className="btn btn-primary" onClick={addItem}>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={addItem}
+                >
                   + Add Item
                 </button>
                 <strong>Total: {formatGHS(totalAmount)}</strong>
               </div>
 
-              <button type="submit" className="btn btn-primary">Submit Budget</button>
+              <button type="submit" className="btn btn-primary">
+                Submit Budget
+              </button>
             </form>
           </div>
 
           <div className="card">
             <h2>My Committee's Budgets — {year}</h2>
-            {filteredBudgets.filter((b) => b.committeeId === selectedCommittee).length === 0 && (
-              <p>No budgets submitted yet.</p>
-            )}
+            {filteredBudgets.filter((b) => b.committeeId === selectedCommittee)
+              .length === 0 && <p>No budgets submitted yet.</p>}
             {filteredBudgets
               .filter((b) => b.committeeId === selectedCommittee)
               .map((b) => (
-                <div key={b.id} className="card" style={{ boxShadow: "none", border: "1px solid #e5e7eb" }}>
+                <div
+                  key={b.id}
+                  className="card"
+                  style={{ boxShadow: "none", border: "1px solid #e5e7eb" }}
+                >
                   <h3>{b.title}</h3>
                   <span className={statusClass(b.status)}>{b.status}</span>
-                  <p>Period: {PERIODS.find((p) => p.id === b.period)?.label}</p>
+                  <p>
+                    Period: {PERIODS.find((p) => p.id === b.period)?.label}
+                  </p>
                   <p>Total: {formatGHS(b.totalAmount)}</p>
                   {b.reviews?.map((r, i) => (
-                    <div key={i} style={{ background: "#f5f5f5", padding: 6, marginTop: 6 }}>
+                    <div
+                      key={i}
+                      style={{
+                        background: "#f5f5f5",
+                        padding: 6,
+                        marginTop: 6,
+                      }}
+                    >
                       <strong>{r.by}</strong> — {r.action}: {r.comment}
                     </div>
                   ))}
-                  <button className="btn btn-danger" onClick={() => deleteBudget(b.id)}>Delete</button>
+                  <button
+                    className="btn btn-danger"
+                    onClick={() => deleteBudget(b.id)}
+                  >
+                    Delete
+                  </button>
                 </div>
               ))}
           </div>
@@ -289,13 +415,23 @@ export default function App() {
       {role === "finance" && (
         <div className="card">
           <h2>Finance Review — {year}</h2>
-          <button className="btn btn-primary" onClick={exportCSV} style={{ marginBottom: 12 }}>
+          <button
+            className="btn btn-primary"
+            onClick={exportCSV}
+            style={{ marginBottom: 12 }}
+          >
             Export CSV
           </button>
           {filteredBudgets.length === 0 && <p>No budgets submitted.</p>}
           {filteredBudgets.map((b) => (
-            <div key={b.id} className="card" style={{ boxShadow: "none", border: "1px solid #e5e7eb" }}>
-              <h3>{b.committeeName} — {b.title}</h3>
+            <div
+              key={b.id}
+              className="card"
+              style={{ boxShadow: "none", border: "1px solid #e5e7eb" }}
+            >
+              <h3>
+                {b.committeeName} — {b.title}
+              </h3>
               <span className={statusClass(b.status)}>{b.status}</span>
               <p>Total: {formatGHS(b.totalAmount)}</p>
 
@@ -306,19 +442,40 @@ export default function App() {
                   placeholder="Review comment"
                   style={{ width: 260 }}
                 />
-                <button className="btn btn-approve" onClick={() => { reviewBudget(b.id, "Approved", comment); setComment(""); }}>
+                <button
+                  className="btn btn-approve"
+                  onClick={() => {
+                    reviewBudget(b.id, "Approved", comment);
+                    setComment("");
+                  }}
+                >
                   Approve
                 </button>
-                <button className="btn btn-reject" onClick={() => { reviewBudget(b.id, "Rejected", comment); setComment(""); }}>
+                <button
+                  className="btn btn-reject"
+                  onClick={() => {
+                    reviewBudget(b.id, "Rejected", comment);
+                    setComment("");
+                  }}
+                >
                   Reject
                 </button>
-                <button className="btn btn-revise" onClick={() => { reviewBudget(b.id, "Needs Revision", comment); setComment(""); }}>
+                <button
+                  className="btn btn-revise"
+                  onClick={() => {
+                    reviewBudget(b.id, "Needs Revision", comment);
+                    setComment("");
+                  }}
+                >
                   Needs Revision
                 </button>
               </div>
 
               {b.reviews?.map((r, i) => (
-                <div key={i} style={{ background: "#f5f5f5", padding: 6, marginTop: 6 }}>
+                <div
+                  key={i}
+                  style={{ background: "#f5f5f5", padding: 6, marginTop: 6 }}
+                >
                   <strong>{r.by}</strong> — {r.action}: {r.comment}
                 </div>
               ))}
@@ -332,20 +489,57 @@ export default function App() {
         <>
           <div className="card">
             <h2>Admin Overview — {year}</h2>
-            <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginBottom: 16 }}>
-              <div className="card" style={{ flex: "1 1 150px", boxShadow: "none", border: "1px solid #e5e7eb" }}>
+            <div
+              style={{
+                display: "flex",
+                gap: 16,
+                flexWrap: "wrap",
+                marginBottom: 16,
+              }}
+            >
+              <div
+                className="card"
+                style={{
+                  flex: "1 1 150px",
+                  boxShadow: "none",
+                  border: "1px solid #e5e7eb",
+                }}
+              >
                 <p style={{ margin: 0, fontSize: 12 }}>Total Amount</p>
-                <strong style={{ fontSize: 20 }}>{formatGHS(totalAmountAll)}</strong>
+                <strong style={{ fontSize: 20 }}>
+                  {formatGHS(totalAmountAll)}
+                </strong>
               </div>
-              <div className="card" style={{ flex: "1 1 150px", boxShadow: "none", border: "1px solid #e5e7eb" }}>
+              <div
+                className="card"
+                style={{
+                  flex: "1 1 150px",
+                  boxShadow: "none",
+                  border: "1px solid #e5e7eb",
+                }}
+              >
                 <p style={{ margin: 0, fontSize: 12 }}>Approved</p>
                 <strong style={{ fontSize: 20 }}>{countApproved}</strong>
               </div>
-              <div className="card" style={{ flex: "1 1 150px", boxShadow: "none", border: "1px solid #e5e7eb" }}>
+              <div
+                className="card"
+                style={{
+                  flex: "1 1 150px",
+                  boxShadow: "none",
+                  border: "1px solid #e5e7eb",
+                }}
+              >
                 <p style={{ margin: 0, fontSize: 12 }}>Pending Review</p>
                 <strong style={{ fontSize: 20 }}>{countPending}</strong>
               </div>
-              <div className="card" style={{ flex: "1 1 150px", boxShadow: "none", border: "1px solid #e5e7eb" }}>
+              <div
+                className="card"
+                style={{
+                  flex: "1 1 150px",
+                  boxShadow: "none",
+                  border: "1px solid #e5e7eb",
+                }}
+              >
                 <p style={{ margin: 0, fontSize: 12 }}>Rejected / Revision</p>
                 <strong style={{ fontSize: 20 }}>{countRejected}</strong>
               </div>
@@ -361,11 +555,23 @@ export default function App() {
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               {chartData.map((d) => (
                 <div key={d.name}>
-                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      fontSize: 13,
+                    }}
+                  >
                     <span>{d.name}</span>
                     <span>{formatGHS(d.total)}</span>
                   </div>
-                  <div style={{ background: "#e5e7eb", borderRadius: 6, height: 10 }}>
+                  <div
+                    style={{
+                      background: "#e5e7eb",
+                      borderRadius: 6,
+                      height: 10,
+                    }}
+                  >
                     <div
                       style={{
                         width: `${(d.total / maxTotal) * 100}%`,
@@ -397,7 +603,9 @@ export default function App() {
                     <td>{b.committeeName}</td>
                     <td>{b.title}</td>
                     <td>{formatGHS(b.totalAmount)}</td>
-                    <td><span className={statusClass(b.status)}>{b.status}</span></td>
+                    <td>
+                      <span className={statusClass(b.status)}>{b.status}</span>
+                    </td>
                   </tr>
                 ))}
               </tbody>

@@ -1,16 +1,35 @@
-# React + Vite
+# Church Committee Budget Approval System
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A web application for church committees to submit Mid-Year and End-Year budgets, and for the Finance Team to review, approve, reject, or request revisions with comments.
 
-Currently, two official plugins are available:
+Built with **React (Vite)** and designed to integrate with **AWS Cognito, DynamoDB, Lambda, and Amplify**.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+🌐 **Portfolio:** [https://your-portfolio-link.com](https://your-portfolio-link.com)
 
-## React Compiler
+## Key Features
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- **Role-based access:** Committee, Finance, and Admin views
+- **10 church committees:** Choir, Youth, Women's Fellowship, Men's Fellowship, Ushers, Media & Tech, Evangelism, Welfare, Children's Ministry, Maintenance
+- **Two submission periods per year:** Mid-Year Thanksgiving and End-Year Thanksgiving
+- **Dynamic year selector:** automatically updates each year (current year + next 9 years)
+- **Line-item budgeting:** category, description, quantity, unit cost, auto-calculated totals in **Ghana Cedis (GH₵)**
+- **Approval workflow:** `Submitted → Approved / Rejected / Needs Revision`
+- **Edit & Resubmit:** committees can edit budgets returned as "Needs Revision" and resubmit with full review history
+- **Comments & audit trail:** finance feedback visible to committees
+- **Admin dashboard:** summary cards, totals by committee bar chart, all budgets table
+- **CSV Export:** download budgets for Excel
+- **Offline Dev Mode:** uses browser `localStorage` while AWS account is being restored
 
-## Expanding the Oxlint configuration
+## Tech Stack
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+- **Frontend:** React + Vite
+- **Auth:** AWS Cognito (Email login; groups: `committee`, `finance`, `admin`)
+- **Database:** AWS DynamoDB (`Budgets` table + `StatusIndex` GSI)
+- **Backend:** AWS Lambda + Function URL *(planned/ready to deploy)*
+- **Hosting:** AWS Amplify Hosting *(planned)*
+
+## Getting Started
+
+```bash
+npm install
+npm run dev

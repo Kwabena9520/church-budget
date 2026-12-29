@@ -4,7 +4,7 @@ A web application for church committees to submit Mid-Year and End-Year budgets,
 
 Built with **React (Vite)** and designed to integrate with **AWS Cognito, DynamoDB, Lambda, and Amplify**.
 
-🌐 **Portfolio:** [https://your-portfolio-link.com](https://your-portfolio-link.com)
+🌐 **Portfolio:** [https://myportfoliokwabenayeboah.netlify.app/](https://myportfoliokwabenayeboah.netlify.app/)
 
 ## Key Features
 

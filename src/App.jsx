@@ -41,7 +41,6 @@ export default function App() {
   ]);
   const [comment, setComment] = useState("");
   const [editingId, setEditingId] = useState(null);
-  const [submitting, setSubmitting] = useState(false);
 
   const [toast, setToast] = useState("");
   const showToast = (msg) => {
@@ -103,62 +102,56 @@ export default function App() {
 
   const submitBudget = (e) => {
     e.preventDefault();
-    setSubmitting(true);
+    const cleanItems = items.map((it) => ({
+      ...it,
+      total: Number(it.qty || 0) * Number(it.unitCost || 0),
+    }));
 
-    setTimeout(() => {
-      const cleanItems = items.map((it) => ({
-        ...it,
-        total: Number(it.qty || 0) * Number(it.unitCost || 0),
-      }));
+    if (editingId) {
+      const next = budgets.map((b) => {
+        if (b.id !== editingId) return b;
+        return {
+          ...b,
+          title: title || `${year} ${period} Budget`,
+          period,
+          items: cleanItems,
+          totalAmount,
+          status: "Submitted",
+          submittedAt: new Date().toISOString(),
+          reviews: [
+            ...(b.reviews || []),
+            {
+              by: "committee",
+              action: "Resubmitted",
+              comment: "Budget updated and resubmitted after revision.",
+              at: new Date().toISOString(),
+            },
+          ],
+        };
+      });
+      persist(next);
+      cancelEdit();
+      showToast("Budget resubmitted ✔");
+      return;
+    }
 
-      if (editingId) {
-        const next = budgets.map((b) => {
-          if (b.id !== editingId) return b;
-          return {
-            ...b,
-            title: title || `${year} ${period} Budget`,
-            period,
-            items: cleanItems,
-            totalAmount,
-            status: "Submitted",
-            submittedAt: new Date().toISOString(),
-            reviews: [
-              ...(b.reviews || []),
-              {
-                by: "committee",
-                action: "Resubmitted",
-                comment: "Budget updated and resubmitted after revision.",
-                at: new Date().toISOString(),
-              },
-            ],
-          };
-        });
-        persist(next);
-        cancelEdit();
-        setSubmitting(false);
-        showToast("Budget resubmitted ✔");
-        return;
-      }
-
-      const newBudget = {
-        id: `${year}-${period}-${selectedCommittee}-${Date.now()}`,
-        year,
-        period,
-        committeeId: selectedCommittee,
-        committeeName: COMMITTEES.find((c) => c.id === selectedCommittee)?.name,
-        title: title || `${year} ${period} Budget`,
-        items: cleanItems,
-        totalAmount,
-        status: "Submitted",
-        submittedAt: new Date().toISOString(),
-        reviews: [],
-      };
-      persist([newBudget, ...budgets]);
-      setTitle("");
-      setItems([{ category: "Program", description: "", qty: 1, unitCost: 0 }]);
-      setSubmitting(false);
-      showToast("Budget submitted ✔");
-    }, 350);
+    const newBudget = {
+      id: `${year}-${period}-${selectedCommittee}-${Date.now()}`,
+      year,
+      period,
+      committeeId: selectedCommittee,
+      committeeName: COMMITTEES.find((c) => c.id === selectedCommittee)?.name,
+      title: title || `${year} ${period} Budget`,
+      items: cleanItems,
+      totalAmount,
+      status: "Submitted",
+      submittedAt: new Date().toISOString(),
+      reviews: [],
+    };
+    persist([newBudget, ...budgets]);
+    setTitle("");
+    setItems([{ category: "Program", description: "", qty: 1, unitCost: 0 }]);
+    showToast("Budget submitted ✔");
   };
 
   const reviewBudget = (budgetId, action, reviewComment) => {
@@ -227,11 +220,12 @@ export default function App() {
     (b) => b.status === "Rejected" || b.status === "Needs Revision"
   ).length;
 
+  // ---------- LOGIN SCREEN ----------
   if (!isLoggedIn) {
     const detectedRole = loginEmail ? detectRole(loginEmail) : null;
 
     return (
-      <div className="app-container">
+      <div className="login-wrapper">
         <div className={`login-card ${loginShake ? "shake" : ""}`}>
           <h2>Church Budget System — Sign In</h2>
           <p style={{ fontSize: 13, color: "#6b7280" }}>
@@ -254,6 +248,12 @@ export default function App() {
               onChange={(e) => setLoginPassword(e.target.value)}
               placeholder="Password"
               style={{ width: "100%" }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && (!loginEmail || !loginPassword)) {
+                  setLoginShake(true);
+                  setTimeout(() => setLoginShake(false), 400);
+                }
+              }}
             />
           </div>
 
@@ -291,6 +291,7 @@ export default function App() {
     );
   }
 
+  // ---------- MAIN APP ----------
   return (
     <div className="app-container">
       <div className="topbar">
@@ -346,9 +347,10 @@ export default function App() {
         Offline Dev Mode — logged in as <strong>{loginRole}</strong>. Data stored in browser localStorage.
       </p>
 
+      {/* COMMITTEE VIEW */}
       {role === "committee" && (
         <>
-          <div className="card">
+          <div className="card fade-in">
             <h2>
               {editingId ? "Edit & Resubmit Budget" : "Submit Budget"} —{" "}
               {COMMITTEES.find((c) => c.id === selectedCommittee)?.name}
@@ -409,16 +411,8 @@ export default function App() {
               </div>
 
               <div className="row">
-                <button type="submit" className="btn btn-primary" disabled={submitting}>
-                  {submitting ? (
-                    <>
-                      <span className="spinner" /> Saving...
-                    </>
-                  ) : editingId ? (
-                    "Resubmit Updated Budget"
-                  ) : (
-                    "Submit Budget"
-                  )}
+                <button type="submit" className="btn btn-primary">
+                  {editingId ? "Resubmit Updated Budget" : "Submit Budget"}
                 </button>
                 {editingId && (
                   <button type="button" className="btn btn-danger" onClick={cancelEdit}>
@@ -429,7 +423,7 @@ export default function App() {
             </form>
           </div>
 
-          <div className="card">
+          <div className="card fade-in">
             <h2>My Committee's Budgets — {year}</h2>
             {filteredBudgets.filter((b) => b.committeeId === selectedCommittee).length === 0 && (
               <p>No budgets submitted yet.</p>
@@ -437,7 +431,7 @@ export default function App() {
             {filteredBudgets
               .filter((b) => b.committeeId === selectedCommittee)
               .map((b) => (
-                <div key={b.id} className="card" style={{ boxShadow: "none", border: "1px solid #e5e7eb" }}>
+                <div key={b.id} className="card fade-in" style={{ boxShadow: "none", border: "1px solid #e5e7eb" }}>
                   <h3>{b.title}</h3>
                   <span className={statusClass(b.status)}>{b.status}</span>
                   <p>Period: {PERIODS.find((p) => p.id === b.period)?.label}</p>
@@ -465,15 +459,16 @@ export default function App() {
         </>
       )}
 
+      {/* FINANCE VIEW */}
       {role === "finance" && (
-        <div className="card">
+        <div className="card fade-in">
           <h2>Finance Review — {year}</h2>
           <button className="btn btn-primary" onClick={exportCSV} style={{ marginBottom: 12 }}>
             Export CSV
           </button>
           {filteredBudgets.length === 0 && <p>No budgets submitted.</p>}
           {filteredBudgets.map((b) => (
-            <div key={b.id} className="card" style={{ boxShadow: "none", border: "1px solid #e5e7eb" }}>
+            <div key={b.id} className="card fade-in" style={{ boxShadow: "none", border: "1px solid #e5e7eb" }}>
               <h3>{b.committeeName} — {b.title}</h3>
               <span className={statusClass(b.status)}>{b.status}</span>
               <p>Total: {formatGHS(b.totalAmount)}</p>
@@ -506,9 +501,10 @@ export default function App() {
         </div>
       )}
 
+      {/* ADMIN VIEW */}
       {role === "admin" && (
         <>
-          <div className="card">
+          <div className="card fade-in">
             <h2>Admin Overview — {year}</h2>
             <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginBottom: 16 }}>
               <div className="card" style={{ flex: "1 1 150px", boxShadow: "none", border: "1px solid #e5e7eb" }}>
@@ -534,7 +530,7 @@ export default function App() {
             </button>
           </div>
 
-          <div className="card">
+          <div className="card fade-in">
             <h3>Total Budget by Committee — {year}</h3>
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               {chartData.map((d) => (
@@ -543,10 +539,15 @@ export default function App() {
                     <span>{d.name}</span>
                     <span>{formatGHS(d.total)}</span>
                   </div>
-                  <div className="bar-track">
+                  <div style={{ background: "#e5e7eb", borderRadius: 6, height: 10 }}>
                     <div
-                      className="bar-fill"
-                      style={{ width: `${(d.total / maxTotal) * 100}%` }}
+                      style={{
+                        width: `${(d.total / maxTotal) * 100}%`,
+                        background: "#2563eb",
+                        height: 10,
+                        borderRadius: 6,
+                        transition: "width 0.6s ease",
+                      }}
                     />
                   </div>
                 </div>
@@ -554,7 +555,7 @@ export default function App() {
             </div>
           </div>
 
-          <div className="card">
+          <div className="card fade-in">
             <h3>All Budgets — {year}</h3>
             <table>
               <thead>

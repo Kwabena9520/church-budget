@@ -14,43 +14,19 @@ body {
   max-width: 1100px;
   margin: 0 auto;
   padding: 24px;
-  animation: fadeIn 0.35s ease;
+  animation: pageFade 0.4s ease;
 }
 
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(8px); }
+@keyframes pageFade {
+  from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* Login card */
-.login-card {
-  max-width: 430px;
-  margin: 80px auto;
-  padding: 32px;
-  background: white;
-  border-radius: 14px;
-  border-top: 5px solid #1e3a5f;
-  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.1);
-  animation: popIn 0.35s ease;
-}
-
-@keyframes popIn {
-  from { opacity: 0; transform: scale(0.96); }
-  to { opacity: 1; transform: scale(1); }
-}
-
-.shake {
-  animation: shake 0.35s ease;
-}
-
-@keyframes shake {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-6px); }
-  75% { transform: translateX(6px); }
-}
-
+/* Animated gradient top bar */
 .topbar {
-  background: linear-gradient(90deg, #1e3a5f, #2563eb);
+  background: linear-gradient(270deg, #1e3a5f, #2563eb, #1e3a5f);
+  background-size: 300% 300%;
+  animation: gradientMove 8s ease infinite;
   color: white;
   padding: 16px 24px;
   border-radius: 12px;
@@ -61,6 +37,12 @@ body {
   align-items: center;
   justify-content: space-between;
   box-shadow: 0 6px 18px rgba(30, 58, 95, 0.28);
+}
+
+@keyframes gradientMove {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
 }
 
 .topbar h1 {
@@ -88,18 +70,25 @@ body {
   font-size: 14px;
 }
 
+/* Cards with slide-up entrance */
 .card {
   background: white;
   border-radius: 12px;
   padding: 20px;
   margin-bottom: 18px;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+  animation: slideUp 0.35s ease both;
   transition: transform 0.18s ease, box-shadow 0.18s ease;
 }
 
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 .card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.09);
+  transform: translateY(-3px);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.1);
 }
 
 .card h2, .card h3 {
@@ -107,25 +96,43 @@ body {
   color: #1e3a5f;
 }
 
+/* Status badges with gentle pulse */
 .badge {
   display: inline-block;
   padding: 4px 10px;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
-  transition: transform 0.15s ease;
+  animation: badgePop 0.25s ease;
 }
 
-.badge:hover {
-  transform: scale(1.05);
+@keyframes badgePop {
+  0% { transform: scale(0.85); opacity: 0.5; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.badge-approved {
+  background: #dcfce7;
+  color: #166534;
+  animation: badgePop 0.25s ease, pulseGreen 2s infinite;
+}
+
+@keyframes pulseGreen {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.3); }
+  50% { box-shadow: 0 0 0 6px rgba(22, 163, 74, 0); }
 }
 
 .badge-submitted { background: #dbeafe; color: #1d4ed8; }
-.badge-approved { background: #dcfce7; color: #166534; }
 .badge-rejected { background: #fee2e2; color: #991b1b; }
-.badge-revision { background: #fef3c7; color: #92400e; }
+.badge-revision { background: #fef3c7; color: #92400e; animation: badgePop 0.25s ease, pulseAmber 2s infinite; }
 .badge-review { background: #ede9fe; color: #5b21b6; }
 
+@keyframes pulseAmber {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.3); }
+  50% { box-shadow: 0 0 0 6px rgba(217, 119, 6, 0); }
+}
+
+/* Buttons with ripple-like press */
 .btn {
   padding: 8px 14px;
   border-radius: 6px;
@@ -134,15 +141,30 @@ body {
   font-size: 14px;
   font-weight: 600;
   transition: transform 0.12s ease, filter 0.15s ease, box-shadow 0.15s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.25);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.btn:active::after {
+  opacity: 1;
 }
 
 .btn:active {
-  transform: scale(0.96);
+  transform: scale(0.95);
 }
 
 .btn:hover {
-  filter: brightness(1.05);
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+  filter: brightness(1.06);
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.14);
 }
 
 .btn-primary { background: #2563eb; color: white; }
@@ -174,12 +196,12 @@ input, select {
   border: 1px solid #cbd5e1;
   font-size: 14px;
   outline: none;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 input:focus, select:focus {
   border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
 }
 
 table {
@@ -200,7 +222,65 @@ th {
   color: #475569;
 }
 
-/* Toast notifications */
+tr {
+  animation: fadeRow 0.3s ease both;
+}
+
+@keyframes fadeRow {
+  from { opacity: 0; transform: translateX(-6px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+/* Animated admin bars */
+.bar-track {
+  background: #e5e7eb;
+  border-radius: 6px;
+  height: 10px;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 10px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #2563eb, #60a5fa);
+  background-size: 200% 100%;
+  animation: barFlow 2.5s linear infinite;
+  transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes barFlow {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+
+/* Login card + shake */
+.login-card {
+  max-width: 430px;
+  margin: 80px auto;
+  padding: 32px;
+  background: white;
+  border-radius: 14px;
+  border-top: 5px solid #1e3a5f;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.1);
+  animation: popIn 0.35s ease;
+}
+
+@keyframes popIn {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.shake {
+  animation: shake 0.35s ease;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
+
+/* Toast */
 .toast {
   position: fixed;
   bottom: 20px;
@@ -221,6 +301,19 @@ th {
   to { opacity: 1; transform: translateY(0); }
 }
 
-.fade-in {
-  animation: fadeIn 0.3s ease;
+/* Loading spinner */
+.spinner {
+  width: 18px;
+  height: 18px;
+  border: 3px solid #cbd5e1;
+  border-top-color: #2563eb;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
 }

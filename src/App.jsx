@@ -227,9 +227,9 @@ export default function App() {
     return (
       <div className="login-wrapper">
         <div className={`login-card ${loginShake ? "shake" : ""}`}>
-          <h2>Church Budget System — Sign In</h2>
+          <h2>Church Budget System</h2>
           <p style={{ fontSize: 13, color: "#6b7280" }}>
-            Sign in with your committee, finance, or admin account
+            Enter your account details to continue
           </p>
 
           <div className="row">

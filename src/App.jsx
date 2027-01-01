@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import emailjs from "@emailjs/browser";
 import {
   COMMITTEES,
   PERIODS,
@@ -269,6 +270,9 @@ export default function App() {
   };
 
   const reviewBudget = (budgetId, action, reviewComment) => {
+    const budget = budgets.find((b) => b.id === budgetId);
+    if (!budget) return;
+
     const next = budgets.map((b) => {
       if (b.id !== budgetId) return b;
       return {
@@ -280,9 +284,33 @@ export default function App() {
         ],
       };
     });
+
     persist(next);
     showToast(`Marked as ${action}`);
     addNotification(`Finance marked a budget as ${action}`, "committee");
+
+    const committee = COMMITTEES.find((c) => c.id === budget.committeeId);
+    const toEmail = committee?.notifyEmail || "carqwabena574@gmail.com";
+
+    const templateParams = {
+      to_email: toEmail,
+      committee_name: budget.committeeName,
+      budget_title: budget.title,
+      period: PERIODS.find((p) => p.id === budget.period)?.label || budget.period,
+      status: action,
+      comment: reviewComment || "(no comment)",
+      submitted_at: new Date(budget.submittedAt).toLocaleString(),
+    };
+
+    emailjs
+      .send(
+        import.meta.env.VITE_EMAILJS_SERVICE_ID,
+        import.meta.env.VITE_EMAILJS_TEMPLATE_ID,
+        templateParams,
+        import.meta.env.VITE_EMAILJS_PUBLIC_KEY
+      )
+      .then(() => console.log("Email sent to", toEmail))
+      .catch((err) => console.error("EmailJS error:", err));
   };
 
   const deleteBudget = (id) => {

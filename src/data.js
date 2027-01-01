@@ -1,14 +1,14 @@
 export const COMMITTEES = [
-  { id: "CHOIR", name: "Choir" },
-  { id: "YOUTH", name: "Youth" },
-  { id: "WOMEN", name: "Women's Fellowship" },
-  { id: "MEN", name: "Men's Fellowship" },
-  { id: "USHERS", name: "Ushers" },
-  { id: "MEDIA", name: "Media & Tech" },
-  { id: "EVANGELISM", name: "Evangelism" },
-  { id: "WELFARE", name: "Welfare" },
-  { id: "CHILDREN", name: "Children's Ministry" },
-  { id: "MAINTENANCE", name: "Maintenance" },
+  { id: "CHOIR", name: "Choir", notifyEmail: "choir@church.com" },
+  { id: "YOUTH", name: "Youth", notifyEmail: "youth@church.com" },
+  { id: "WOMEN", name: "Women's Fellowship", notifyEmail: "women@church.com" },
+  { id: "MEN", name: "Men's Fellowship", notifyEmail: "men@church.com" },
+  { id: "USHERS", name: "Ushers", notifyEmail: "ushers@church.com" },
+  { id: "MEDIA", name: "Media & Tech", notifyEmail: "media@church.com" },
+  { id: "EVANGELISM", name: "Evangelism", notifyEmail: "evangelism@church.com" },
+  { id: "WELFARE", name: "Welfare", notifyEmail: "welfare@church.com" },
+  { id: "CHILDREN", name: "Children's Ministry", notifyEmail: "children@church.com" },
+  { id: "MAINTENANCE", name: "Maintenance", notifyEmail: "maintenance@church.com" },
 ];
 
 export const PERIODS = [

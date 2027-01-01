@@ -33,3 +33,12 @@ export const loadBudgets = () => {
 export const saveBudgets = (budgets) => {
   localStorage.setItem("church_budgets", JSON.stringify(budgets));
 };
+
+export const loadNotifications = () => {
+  const raw = localStorage.getItem("church_notifications");
+  return raw ? JSON.parse(raw) : [];
+};
+
+export const saveNotifications = (notifications) => {
+  localStorage.setItem("church_notifications", JSON.stringify(notifications));
+};

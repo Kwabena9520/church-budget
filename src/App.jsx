@@ -1,5 +1,12 @@
 import { useState, useEffect } from "react";
-import { COMMITTEES, PERIODS, loadBudgets, saveBudgets } from "./data";
+import {
+  COMMITTEES,
+  PERIODS,
+  loadBudgets,
+  saveBudgets,
+  loadNotifications,
+  saveNotifications,
+} from "./data";
 import "./App.css";
 
 const currentYear = new Date().getFullYear();
@@ -22,11 +29,8 @@ const detectRole = (email) => {
   return "committee";
 };
 
-// ---------- STATUS TIMELINE COMPONENT ----------
 function StatusTracker({ budget }) {
   const steps = ["Submitted", "Under Review", "Approved"];
-
-  // Determine current step index
   let currentIndex = 0;
   if (budget.status === "Under Review") currentIndex = 1;
   if (budget.status === "Approved") currentIndex = 2;
@@ -36,7 +40,6 @@ function StatusTracker({ budget }) {
 
   return (
     <div style={{ marginTop: 10 }}>
-      {/* Stepper */}
       <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
         {steps.map((step, i) => {
           const done = i <= currentIndex && !isRevision && !isRejected;
@@ -74,7 +77,6 @@ function StatusTracker({ budget }) {
         })}
       </div>
 
-      {/* Special states */}
       {isRevision && (
         <div style={{ marginTop: 6, fontSize: 12, color: "#92400e", fontWeight: 600 }}>
           🟡 Needs Revision — waiting for committee to update and resubmit
@@ -86,7 +88,6 @@ function StatusTracker({ budget }) {
         </div>
       )}
 
-      {/* History */}
       {budget.reviews?.length > 0 && (
         <div style={{ marginTop: 8, borderLeft: "2px solid #e5e7eb", paddingLeft: 10 }}>
           {budget.reviews.map((r, i) => (
@@ -113,6 +114,8 @@ export default function App() {
   const [role, setRole] = useState("committee");
   const [year, setYear] = useState(currentYear);
   const [budgets, setBudgets] = useState([]);
+  const [notifications, setNotifications] = useState([]);
+  const [showNotifications, setShowNotifications] = useState(false);
   const [selectedCommittee, setSelectedCommittee] = useState("CHOIR");
 
   const [title, setTitle] = useState("");
@@ -131,12 +134,37 @@ export default function App() {
 
   useEffect(() => {
     setBudgets(loadBudgets());
+    setNotifications(loadNotifications());
   }, []);
 
   const persist = (next) => {
     setBudgets(next);
     saveBudgets(next);
   };
+
+  const persistNotifications = (next) => {
+    setNotifications(next);
+    saveNotifications(next);
+  };
+
+  const addNotification = (message, forRole = "all") => {
+    const n = {
+      id: Date.now() + Math.random(),
+      message,
+      forRole,
+      read: false,
+      at: new Date().toISOString(),
+    };
+    persistNotifications([n, ...notifications]);
+  };
+
+  const markNotificationsRead = () => {
+    persistNotifications(notifications.map((n) => ({ ...n, read: true })));
+  };
+
+  const unreadCount = notifications.filter(
+    (n) => !n.read && (n.forRole === "all" || n.forRole === loginRole)
+  ).length;
 
   const totalAmount = items.reduce(
     (sum, it) => sum + Number(it.qty || 0) * Number(it.unitCost || 0),
@@ -213,6 +241,7 @@ export default function App() {
       persist(next);
       cancelEdit();
       showToast("Budget resubmitted ✔");
+      addNotification("Committee resubmitted a budget for review", "finance");
       return;
     }
 
@@ -233,6 +262,10 @@ export default function App() {
     setTitle("");
     setItems([{ category: "Program", description: "", qty: 1, unitCost: 0 }]);
     showToast("Budget submitted ✔");
+    addNotification(
+      `New budget submitted by ${newBudget.committeeName}`,
+      "finance"
+    );
   };
 
   const reviewBudget = (budgetId, action, reviewComment) => {
@@ -249,6 +282,7 @@ export default function App() {
     });
     persist(next);
     showToast(`Marked as ${action}`);
+    addNotification(`Finance marked a budget as ${action}`, "committee");
   };
 
   const deleteBudget = (id) => {
@@ -301,7 +335,6 @@ export default function App() {
     (b) => b.status === "Rejected" || b.status === "Needs Revision"
   ).length;
 
-  // ---------- LOGIN SCREEN ----------
   if (!isLoggedIn) {
     const detectedRole = loginEmail ? detectRole(loginEmail) : null;
 
@@ -329,12 +362,6 @@ export default function App() {
               onChange={(e) => setLoginPassword(e.target.value)}
               placeholder="Password"
               style={{ width: "100%" }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && (!loginEmail || !loginPassword)) {
-                  setLoginShake(true);
-                  setTimeout(() => setLoginShake(false), 400);
-                }
-              }}
             />
           </div>
 
@@ -372,12 +399,36 @@ export default function App() {
     );
   }
 
-  // ---------- MAIN APP ----------
   return (
     <div className="app-container">
       <div className="topbar">
         <h1>Church Budget System</h1>
         <div className="controls">
+          <button
+            className="btn btn-primary"
+            onClick={() => {
+              setShowNotifications(!showNotifications);
+              if (!showNotifications) markNotificationsRead();
+            }}
+            style={{ position: "relative" }}
+          >
+            🔔 Notifications
+            {unreadCount > 0 && (
+              <span
+                style={{
+                  background: "#dc2626",
+                  color: "white",
+                  borderRadius: "999px",
+                  fontSize: 11,
+                  padding: "1px 6px",
+                  marginLeft: 6,
+                }}
+              >
+                {unreadCount}
+              </span>
+            )}
+          </button>
+
           {loginRole === "admin" && (
             <>
               <label>View As</label>
@@ -416,6 +467,7 @@ export default function App() {
               setIsLoggedIn(false);
               setLoginEmail("");
               setLoginPassword("");
+              setShowNotifications(false);
               showToast("Signed out");
             }}
           >
@@ -423,6 +475,29 @@ export default function App() {
           </button>
         </div>
       </div>
+
+      {showNotifications && (
+        <div className="card fade-in" style={{ borderLeft: "4px solid #2563eb" }}>
+          <h3>Notifications</h3>
+          {notifications.length === 0 && <p>No notifications yet.</p>}
+          {notifications.map((n) => (
+            <div
+              key={n.id}
+              style={{
+                padding: 8,
+                borderBottom: "1px solid #e5e7eb",
+                fontSize: 13,
+                color: "#1f2937",
+              }}
+            >
+              {n.message}
+              <div style={{ fontSize: 11, color: "#6b7280" }}>
+                {new Date(n.at).toLocaleString()}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       <p style={{ fontSize: 13, color: "#6b7280" }}>
         Offline Dev Mode — logged in as <strong>{loginRole}</strong>. Data stored in browser localStorage.

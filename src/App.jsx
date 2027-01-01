@@ -22,6 +22,87 @@ const detectRole = (email) => {
   return "committee";
 };
 
+// ---------- STATUS TIMELINE COMPONENT ----------
+function StatusTracker({ budget }) {
+  const steps = ["Submitted", "Under Review", "Approved"];
+
+  // Determine current step index
+  let currentIndex = 0;
+  if (budget.status === "Under Review") currentIndex = 1;
+  if (budget.status === "Approved") currentIndex = 2;
+
+  const isRevision = budget.status === "Needs Revision";
+  const isRejected = budget.status === "Rejected";
+
+  return (
+    <div style={{ marginTop: 10 }}>
+      {/* Stepper */}
+      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+        {steps.map((step, i) => {
+          const done = i <= currentIndex && !isRevision && !isRejected;
+          const active = i === currentIndex && !isRevision && !isRejected;
+          return (
+            <div key={step} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <div
+                style={{
+                  width: 12,
+                  height: 12,
+                  borderRadius: "50%",
+                  background: done ? "#16a34a" : active ? "#2563eb" : "#cbd5e1",
+                }}
+              />
+              <span
+                style={{
+                  fontSize: 12,
+                  fontWeight: active ? 700 : 500,
+                  color: done ? "#166534" : active ? "#1d4ed8" : "#64748b",
+                }}
+              >
+                {step}
+              </span>
+              {i < steps.length - 1 && (
+                <div
+                  style={{
+                    width: 28,
+                    height: 2,
+                    background: done ? "#16a34a" : "#e5e7eb",
+                  }}
+                />
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Special states */}
+      {isRevision && (
+        <div style={{ marginTop: 6, fontSize: 12, color: "#92400e", fontWeight: 600 }}>
+          🟡 Needs Revision — waiting for committee to update and resubmit
+        </div>
+      )}
+      {isRejected && (
+        <div style={{ marginTop: 6, fontSize: 12, color: "#991b1b", fontWeight: 600 }}>
+          🔴 Rejected by finance
+        </div>
+      )}
+
+      {/* History */}
+      {budget.reviews?.length > 0 && (
+        <div style={{ marginTop: 8, borderLeft: "2px solid #e5e7eb", paddingLeft: 10 }}>
+          {budget.reviews.map((r, i) => (
+            <div key={i} style={{ fontSize: 12, color: "#475569", marginBottom: 4 }}>
+              <strong style={{ textTransform: "capitalize" }}>{r.by}</strong> —{" "}
+              <span>{r.action}</span> ·{" "}
+              <span>{new Date(r.at).toLocaleString()}</span>
+              {r.comment && <div style={{ color: "#1f2937" }}>“{r.comment}”</div>}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [loginEmail, setLoginEmail] = useState("");
@@ -437,11 +518,7 @@ export default function App() {
                   <p>Period: {PERIODS.find((p) => p.id === b.period)?.label}</p>
                   <p>Total: {formatGHS(b.totalAmount)}</p>
 
-                  {b.reviews?.map((r, i) => (
-                    <div key={i} style={{ background: "#f5f5f5", padding: 6, marginTop: 6 }}>
-                      <strong>{r.by}</strong> — {r.action}: {r.comment}
-                    </div>
-                  ))}
+                  <StatusTracker budget={b} />
 
                   <div className="row" style={{ marginTop: 10 }}>
                     {(b.status === "Needs Revision" || b.status === "Submitted" || b.status === "Rejected") && (
@@ -473,7 +550,9 @@ export default function App() {
               <span className={statusClass(b.status)}>{b.status}</span>
               <p>Total: {formatGHS(b.totalAmount)}</p>
 
-              <div className="row">
+              <StatusTracker budget={b} />
+
+              <div className="row" style={{ marginTop: 10 }}>
                 <input
                   value={comment}
                   onChange={(e) => setComment(e.target.value)}
@@ -490,12 +569,6 @@ export default function App() {
                   Needs Revision
                 </button>
               </div>
-
-              {b.reviews?.map((r, i) => (
-                <div key={i} style={{ background: "#f5f5f5", padding: 6, marginTop: 6 }}>
-                  <strong>{r.by}</strong> — {r.action}: {r.comment}
-                </div>
-              ))}
             </div>
           ))}
         </div>
